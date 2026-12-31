@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "MRU Tabs",
+  "version": "1.2.0",
+  "description": "Switch tabs in most-recently-used order with a keyboard shortcut.",
+  "minimum_chrome_version": "121",
+  "permissions": ["storage", "tabs", "scripting"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true
+    }
+  ],
+  "commands": {
+    "mru-older": {
+      "suggested_key": { "default": "Alt+Q" },
+      "description": "Go to the previously used tab (keep holding the modifier and press again to go further back)"
+    },
+    "mru-newer": {
+      "suggested_key": { "default": "Alt+Shift+Q" },
+      "description": "Step back towards the tab you started from"
+    }
+  }
+}
