@@ -2,7 +2,6 @@
 // released, and (top frame only) draws the tab list.
 (() => {
 const TAG = "mru-tabs-overlay";
-const MAX_ROWS = 9;
 const NO_FOCUS_MS = 1500;
 
 let modifier = "Alt"; // "Alt", "Control" or "Meta", kept up to date by background.js
@@ -37,7 +36,16 @@ function hide() {
   host = null;
 }
 
-function show(items, index) {
+// Drawn on a canvas because many sites block added images.
+async function drawIcon(canvas, dataUrl) {
+  try {
+    const bytes = Uint8Array.from(atob(dataUrl.split(",")[1]), (c) => c.charCodeAt(0));
+    const image = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    canvas.getContext("2d").drawImage(image, 0, 0, 32, 32);
+  } catch {}
+}
+
+function show({ rows, selected, above, below }) {
   hide();
   host = document.createElement(TAG);
   // Closed shadow root: page scripts can't read your other tabs' titles.
@@ -60,7 +68,8 @@ function show(items, index) {
       font: 14px/1.4 system-ui, sans-serif; color: var(--fg); background: var(--bg);
       border: 1px solid var(--edge); border-radius: 12px; box-shadow: 0 12px 40px #0006;
     }
-    .row { display: flex; gap: 12px; align-items: baseline; padding: 8px 12px; border-radius: 8px; }
+    .row { display: flex; gap: 12px; align-items: center; padding: 8px 12px; border-radius: 8px; }
+    .icon { width: 16px; height: 16px; flex: none; }
     .title { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
     .site { max-width: 40%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
             font-size: 12px; color: var(--dim); }
@@ -81,17 +90,19 @@ function show(items, index) {
     return el;
   };
 
-  // Keep the selected row near the top so the upcoming tabs are visible.
-  const start = Math.max(0, Math.min(index - 2, items.length - MAX_ROWS));
-  const end = Math.min(items.length, start + MAX_ROWS);
   const box = add(root, "box");
-  if (start > 0) add(box, "more", `${start} more above`);
-  for (let i = start; i < end; i++) {
-    const row = add(box, i === index ? "row sel" : "row");
-    add(row, "title", items[i].title);
-    add(row, "site", items[i].site);
-  }
-  if (end < items.length) add(box, "more", `${items.length - end} more below`);
+  if (above) add(box, "more", `${above} more above`);
+  rows.forEach(({ title, site, icon }, i) => {
+    const row = add(box, i === selected ? "row sel" : "row");
+    const canvas = document.createElement("canvas");
+    canvas.className = "icon";
+    canvas.width = canvas.height = 32;
+    row.append(canvas);
+    if (icon) drawIcon(canvas, icon);
+    add(row, "title", title);
+    add(row, "site", site);
+  });
+  if (below) add(box, "more", `${below} more below`);
 
   document.documentElement.append(host);
   try {
@@ -118,7 +129,7 @@ function holding(e) {
 }
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
-  if (message.type === "show") show(message.items, message.index);
+  if (message.type === "show") show(message);
   if (message.type === "hide") hide();
   respond(true);
 });

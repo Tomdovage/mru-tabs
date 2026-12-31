@@ -2,6 +2,8 @@
 // Chrome's own pages can't report it, so there a walk ends after this pause.
 const TIMED_WALK_MS = 1500;
 
+const MAX_ROWS = 9;
+
 // state.mru:  tab ids, most recent first (all windows)
 // state.walk: the walk in progress, or null. Tabs passed through during a
 //             walk don't count as used; only the one you stop on does.
@@ -93,25 +95,67 @@ async function step(direction) {
   }
 }
 
+// Icons come from Chrome's local icon store, so no site is contacted.
+const icons = new Map(); // "page url + icon url" -> data URL
+
+async function storedIcon(pageUrl) {
+  const url = new URL(chrome.runtime.getURL("/_favicon/"));
+  url.searchParams.set("pageUrl", pageUrl);
+  url.searchParams.set("size", "32");
+  const bytes = new Uint8Array(await (await fetch(url)).arrayBuffer());
+  return "data:image/png;base64," + btoa(String.fromCharCode(...bytes));
+}
+
+const iconKey = (tab) => `${tab.url} ${tab.favIconUrl}`;
+
+async function loadIcon(tab) {
+  const key = iconKey(tab);
+  if (icons.has(key)) return;
+  let icon = await storedIcon(tab.url);
+  // Some apps change address constantly; then the site's main icon is the best match.
+  if (tab.favIconUrl && icon === (await storedIcon("http://no-such-page.invalid/"))) {
+    icon = await storedIcon(new URL("/", tab.url).href);
+  }
+  if (icons.size > 500) icons.clear();
+  icons.set(key, icon);
+}
+
 // Not awaited: a slow page must not hold up the next key press.
 async function render(walk, tabs) {
   const byId = new Map(tabs.map((t) => [t.id, t]));
-  const items = walk.order.map((id) => {
-    const { title, url } = byId.get(id);
+  const { index, time, order } = walk;
+  // Keep the selected row near the top so the upcoming tabs are visible.
+  const start = Math.max(0, Math.min(index - 2, order.length - MAX_ROWS));
+  const visible = order.slice(start, start + MAX_ROWS).map((id) => byId.get(id));
+  const toRow = (tab) => {
+    const { title, url } = tab;
     let site = "";
     try {
       site = new URL(url).hostname;
     } catch {}
-    return { title: title || url || "Untitled", site };
-  });
-  const { index, time } = walk;
+    return { title: title || url || "Untitled", site, icon: icons.get(iconKey(tab)) };
+  };
+  const show = () =>
+    send(order[index], {
+      type: "show",
+      rows: visible.map(toRow),
+      selected: index - start,
+      above: start,
+      below: order.length - start - visible.length,
+    });
+  const allCached = visible.every((tab) => icons.has(iconKey(tab)));
+  const loading = Promise.allSettled(visible.map(loadIcon));
   walk.timed = true; // until the page confirms it is listening
   // Retry for a while: a sleeping tab has to reload first.
   while (state.walk === walk && walk.time === time && Date.now() - time < TIMED_WALK_MS) {
     try {
-      await send(walk.order[index], { type: "show", items, index });
+      await show(); // straight away, then again once new icons are ready
       if (walk.time === time) walk.timed = false;
-      return enqueue(() => {}); // save
+      enqueue(() => {}); // save
+      if (allCached) return;
+      await loading;
+      if (state.walk === walk && walk.time === time) await show();
+      return;
     } catch {
       await new Promise((r) => setTimeout(r, 100));
     }
