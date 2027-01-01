@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "MRU Tabs",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Switch tabs in most-recently-used order with a keyboard shortcut.",
   "minimum_chrome_version": "121",
   "permissions": ["storage", "tabs", "scripting", "favicon"],

@@ -4,10 +4,10 @@ A Chrome extension that switches tabs in most-recently-used order.
 
 | Shortcut | What it does |
 |---|---|
-| Hold **Alt**, press **Q** | Go to the previously used tab. Keep holding Alt and press Q again to go further back. |
-| Hold **Alt**, press **Shift+Q** | Step back towards the tab you started from, and stop there. |
+| Hold **Alt**, press **Q** | Select the previously used tab. Press Q again to go further back. Release Alt to switch. |
+| Hold **Alt**, press **Shift+Q** | Move the selection back towards the tab you started from, and stop there. |
 
-A list of your tabs, with their icons, stays on screen while you hold Alt. Tabs you only pass through don't count as used. Switching stays within the current window.
+A menu of your tabs, with their icons, stays in place while you hold Alt, and the tab changes only when you let go. A quick Alt+Q tap jumps to your previous tab. Switching stays within the current window.
 
 ## Install
 
@@ -19,9 +19,9 @@ Requires Chrome 121 or later. Change the shortcuts at `chrome://extensions/short
 
 ## Limits
 
-- Chrome doesn't allow the list on its own pages (`chrome://`, the Web Store). Switching works there, but going further back only works within 1.5 seconds of the last press.
-- If the cursor is in the address bar of the tab you land on, the list closes after about 1.5 seconds.
+- Chrome doesn't let extensions draw on its own pages (New Tab, `chrome://`, the Web Store), or see Alt being released while the cursor is in the address bar. If you start from there, the first press switches straight away and the menu opens on the tab you land on.
+- If that tab can't show the menu either, press Q again within 1.5 seconds to go further back.
 
 ## Permissions
 
-Chrome warns that the extension can read and change data on all websites. It needs this to draw the list on pages and to notice when Alt is released. It reads only tab titles, addresses and icons, and sends nothing anywhere. Icons come from Chrome's local icon store.
+Chrome warns that the extension can read and change data on all websites. It needs this to draw the menu on pages and to notice when Alt is released. It reads only tab titles, addresses and icons, and sends nothing anywhere. Icons come from Chrome's local icon store.
